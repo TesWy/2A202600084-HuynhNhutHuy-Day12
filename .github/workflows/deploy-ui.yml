@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - "ui/**"
+      - "06-lab-complete/ui/**"
       - ".github/workflows/deploy-ui.yml"
   workflow_dispatch:
 
@@ -34,7 +34,7 @@ jobs:
       - name: Stage UI artifact
         run: |
           mkdir -p site/ui
-          cp -R ui/. site/ui/
+          cp -R 06-lab-complete/ui/. site/ui/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
