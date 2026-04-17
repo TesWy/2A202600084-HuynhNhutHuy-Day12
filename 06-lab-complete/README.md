@@ -1,100 +1,118 @@
-# Lab 12 — Complete Production Agent
+# Day 12 Lab - Tu May Cuc Bo Len Moi Truong Production
 
-Kết hợp TẤT CẢ những gì đã học trong 1 project hoàn chỉnh.
+## Muc tieu
+Lab nay dong goi tro ly AI VinBank thanh mot dich vu FastAPI co the van hanh theo kieu production, container hoa bang Docker, deploy len Railway, va cung cap giao dien chat tinh tren GitHub Pages. Runtime uu tien dung real OpenAI LLM khi co API key, va se tu dong fallback sang MockLLM khi khong co key.
 
-## Checklist Deliverable
-
-- [x] Dockerfile (multi-stage, < 500 MB)
-- [x] docker-compose.yml (agent + redis)
-- [x] .dockerignore
-- [x] Health check endpoint (`GET /health`)
-- [x] Readiness endpoint (`GET /ready`)
-- [x] API Key authentication
-- [x] Rate limiting
-- [x] Cost guard
-- [x] Config từ environment variables
-- [x] Structured logging
-- [x] Graceful shutdown
-- [x] Public URL ready (Railway / Render config)
-
----
-
-## Cấu Trúc
-
-```
-06-lab-complete/
-├── app/
-│   ├── main.py         # Entry point — kết hợp tất cả
-│   ├── config.py       # 12-factor config
-│   ├── auth.py         # API Key + JWT
-│   ├── rate_limiter.py # Rate limiting
-│   └── cost_guard.py   # Budget protection
-├── Dockerfile          # Multi-stage, production-ready
-├── docker-compose.yml  # Full stack
-├── railway.toml        # Deploy Railway
-├── render.yaml         # Deploy Render
-├── .env.example        # Template
-├── .dockerignore
-└── requirements.txt
+## Kien truc
+```text
+Nguoi dung
+  -> Giao dien chat (GitHub Pages)
+  -> API Railway (FastAPI + Docker)
+  -> OpenAI LLM neu co API key / MockLLM neu khong co
+  -> Phan hoi
 ```
 
----
+## Demo dang hoat dong
+- API Railway: https://day12-agent-production-dfa5.up.railway.app
+- Giao dien chat: https://teswy.github.io/2A202600084-HuynhNhutHuy-Day12/ui/
+- Khi mo truc tiep domain Railway:
+  - `GET /` hien thong tin trang thai
+  - `GET /get` hien thong tin trang thai
+  - `GET /health` dung cho healthcheck
+  - Truong `runtime` cho biet dang chay `real_llm` hay `mock_llm`
 
-## Chạy Local
+## Cac API endpoint
+| Method | Endpoint | Xac thuc | Mo ta | Vi du response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/` | Khong | Endpoint than thien khi mo bang trinh duyet | `{"status":"ok","message":"..."}` |
+| `GET` | `/get` | Khong | Alias de xem trang thai nhanh | `{"status":"ok","message":"..."}` |
+| `GET` | `/health` | Khong | Kiem tra song con cua service | `{"status":"ok","version":"1.0.0"}` |
+| `GET` | `/ready` | Khong | Kiem tra service san sang nhan request | `{"status":"ready"}` |
+| `POST` | `/ask` | Can `X-API-Key` | Gui cau hoi ngan hang vao agent | `{"answer":"...","user_id":"test-huy"}` |
+
+## Bien moi truong
+| Bien | Bat buoc | Gia tri mac dinh | Y nghia |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Khong | `""` | Neu co key thi app dung real OpenAI LLM, neu de trong thi fallback sang MockLLM |
+| `AGENT_API_KEY` | Co | `dev-secret-key` | API key cho header `X-API-Key` khi goi `/ask` |
+| `LLM_MODEL` | Khong | `gpt-4o-mini` | Model real dung cho generation khi co API key |
+| `JUDGE_MODEL` | Khong | `gpt-4o-mini` | Model real dung cho judge khi co API key |
+| `RATE_LIMIT_RPM` | Khong | `10` | Gioi han so request moi phut tren moi user |
+| `COST_BUDGET_USD` | Khong | `10.0` | Ngan sach chi phi uoc tinh tren moi user |
+| `REDIS_URL` | Khong | `redis://redis:6379/0` | Bien du phong cho shared state trong giai doan mo rong |
+| `LOG_LEVEL` | Khong | `INFO` | Muc do logging |
+| `PORT` | Khong | `8080` | Cong runtime cho Docker va Railway |
+| `APP_VERSION` | Khong | `1.0.0` | Phien ban tra ve trong `/health` |
+
+## Chay local
+```powershell
+cd D:\VinUni\assignments\day12_ha-tang-cloud_va_deployment\06-lab-complete
+python -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+docker compose up --build
+```
+
+Entrypoint production la `app.main_secure:app`. Sau khi chay local, API mac dinh se co tai `http://localhost:8080`.
+
+## Deploy len Railway
+Quy trinh deploy da dung trong lab:
+
+1. Dat Root Directory cua service la `06-lab-complete`
+2. Build bang `Dockerfile` trong repo
+3. Cau hinh cac bien moi truong nhu `AGENT_API_KEY`, `RATE_LIMIT_RPM`, `COST_BUDGET_USD`, `LLM_MODEL`, `JUDGE_MODEL`, `OPENAI_API_KEY`
+4. Redeploy dich vu
+5. Kiem tra lai `GET /`, `GET /get`, `GET /health`, `GET /ready`, va `POST /ask`
+
+## Nhung gi da xay dung trong Day 12
+- Docker hoa ung dung FastAPI
+- Cau hinh deploy len Railway
+- Dua cau hinh vao environment variables
+- Dua service len production
+- Tao giao dien chat tinh
+- Tao workflow GitHub Pages CI/CD
+- Thiet ke runtime lai: co API key thi dung real LLM, khong co key thi fallback sang MockLLM
+
+## Tom tat cac ngay truoc
+- Day 11: Guardrails, HITL, input/output filtering, va red-team testing
+- Day 12: Docker, cloud deployment, Railway, GitHub Pages, va van hanh production co kiem soat
+
+## Lenh test
+PowerShell:
+
+```powershell
+$base = "https://day12-agent-production-dfa5.up.railway.app"
+$headers = @{ "X-API-Key" = "<AGENT_API_KEY>" }
+
+Invoke-RestMethod -Uri "$base/" -Method Get
+Invoke-RestMethod -Uri "$base/get" -Method Get
+Invoke-RestMethod -Uri "$base/health" -Method Get
+Invoke-RestMethod -Uri "$base/ready" -Method Get
+
+$body = @{
+  question = "Lai suat tiet kiem VinBank?"
+  user_id  = "test-huy"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "$base/ask" -Method Post -Headers $headers -Body $body -ContentType "application/json"
+```
+
+curl:
 
 ```bash
-# 1. Setup
-cp .env.example .env
+curl https://day12-agent-production-dfa5.up.railway.app/
+curl https://day12-agent-production-dfa5.up.railway.app/get
+curl https://day12-agent-production-dfa5.up.railway.app/health
+curl https://day12-agent-production-dfa5.up.railway.app/ready
 
-# 2. Chạy với Docker Compose
-docker compose up
-
-# 3. Test
-curl http://localhost/health
-
-# 4. Lấy API key từ .env, test endpoint
-API_KEY=$(grep AGENT_API_KEY .env | cut -d= -f2)
-curl -H "X-API-Key: $API_KEY" \
-     -X POST http://localhost/ask \
-     -H "Content-Type: application/json" \
-     -d '{"question": "What is deployment?"}'
+curl -X POST "https://day12-agent-production-dfa5.up.railway.app/ask" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: <AGENT_API_KEY>" \
+  --data-raw '{"question":"Lai suat tiet kiem VinBank?","user_id":"test-huy"}'
 ```
 
----
-
-## Deploy Railway (< 5 phút)
-
-```bash
-# Cài Railway CLI
-npm i -g @railway/cli
-
-# Login và deploy
-railway login
-railway init
-railway variables set OPENAI_API_KEY=sk-...
-railway variables set AGENT_API_KEY=your-secret-key
-railway up
-
-# Nhận public URL!
-railway domain
-```
-
----
-
-## Deploy Render
-
-1. Push repo lên GitHub
-2. Render Dashboard → New → Blueprint
-3. Connect repo → Render đọc `render.yaml`
-4. Set secrets: `OPENAI_API_KEY`, `AGENT_API_KEY`
-5. Deploy → Nhận URL!
-
----
-
-## Kiểm Tra Production Readiness
-
-```bash
-python check_production_ready.py
-```
-
-Script này kiểm tra tất cả items trong checklist và báo cáo những gì còn thiếu.
+## Ghi chu
+- `app/main.py` duoc giu nguyen lam file mau/file cham
+- `app/main_secure.py` la entrypoint production dang duoc Docker va Railway su dung
+- Runtime hien tai uu tien real OpenAI LLM, va chi fallback sang `utils/mock_llm.py` khi khong tim thay API key
+- Giao dien GitHub Pages khong nhung secret vao source public
